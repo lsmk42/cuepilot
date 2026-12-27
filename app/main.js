@@ -1,4 +1,5 @@
 import { analyzeTrack } from "./analyzer.js";
+import { createAiCueDrafts } from "./ai-cues.js";
 import {
   HOT_CUE_SLOTS,
   getNextHotCueSlot,
@@ -33,6 +34,8 @@ const state = {
   waveformLoadId: 0,
   audioContext: null,
   isAnalyzing: false,
+  analyzingMethod: null,
+  aiAvailable: false,
   statusTimer: null,
 };
 
@@ -69,6 +72,8 @@ const elements = {
   setLength: document.querySelector("#set-length"),
   genreProfile: document.querySelector("#genre-profile"),
   autoCueButton: document.querySelector("#auto-cue-button"),
+  aiCueButton: document.querySelector("#ai-cue-button"),
+  aiCueHelp: document.querySelector("#ai-cue-help"),
   analysisNote: document.querySelector("#analysis-note"),
   statusMessage: document.querySelector("#status-message"),
   openProjectButton: document.querySelector("#open-project-button"),
@@ -175,8 +180,15 @@ function updateSummary() {
   elements.autoCueButton.disabled =
     state.isAnalyzing || !state.tracks.some((track) => track.file);
   elements.autoCueButton.textContent = state.isAnalyzing
+    && state.analyzingMethod === "heuristic"
     ? "Analyzing queue…"
     : "✳ Auto-cue queue";
+  elements.aiCueButton.disabled =
+    state.isAnalyzing || !state.aiAvailable || !state.tracks.some((track) => track.file);
+  elements.aiCueButton.textContent = state.isAnalyzing
+    && state.analyzingMethod === "local-ai"
+    ? "Analyzing with local AI…"
+    : "✦ Auto-cue with local AI";
 }
 
 function renderQueue() {
@@ -219,10 +231,15 @@ function renderCueList(track) {
 
   elements.cueList.innerHTML = sortedCues.map((cue) => {
     const tag = cue.kind === "hot" ? `HOT ${cue.slot}` : "MEMORY";
+    const cueOrigin = cue.source !== "auto"
+      ? cue.kind
+      : cue.method === "local-ai"
+        ? "LOCAL AI · model"
+        : `AUTO · ${cue.confidence ?? "estimate"}`;
     return `
       <div class="cue-row" data-cue-id="${escapeHtml(cue.id)}" data-cue-kind="${cue.kind}" data-cue-source="${cue.source === "auto" ? "auto" : "manual"}" data-cue-slot="${cue.kind === "hot" ? cue.slot : ""}" data-cue-category="${cue.kind === "memory" ? sectionCategory(cue.label) : ""}" title="${escapeHtml(cue.reason ?? "")}">
         <span class="cue-badge">${cue.kind === "hot" ? escapeHtml(cue.slot) : "M"}</span>
-        <span class="cue-kind-label">${escapeHtml(tag)}<small>${escapeHtml(cue.source === "auto" ? `AUTO · ${cue.confidence ?? "estimate"}` : cue.kind)}</small></span>
+        <span class="cue-kind-label">${escapeHtml(tag)}<small>${escapeHtml(cueOrigin)}</small></span>
         <input class="cue-rename" type="text" maxlength="80" value="${escapeHtml(cue.label)}" aria-label="Cue label">
         <span class="cue-time">${formatTime(cue.positionSec)}</span>
         <button class="cue-delete" type="button" data-action="remove-cue" data-cue-id="${escapeHtml(cue.id)}" aria-label="Remove cue ${escapeHtml(cue.label)}">×</button>
@@ -269,9 +286,10 @@ function renderCurrentTrack() {
       `${track.analysisError} Previously generated cues, if any, were left in place.`;
   } else if (track.analysis) {
     elements.analysisNote.hidden = false;
-    elements.analysisNote.textContent =
-      `Auto-cue estimate: ~${track.analysis.bpm} BPM · ${track.analysis.profile} profile · ` +
-      `${generatedCount} generated cues. ${track.analysis.warning}`;
+    elements.analysisNote.textContent = track.analysis.method === "local-ai"
+      ? `Local AI estimate: ~${track.analysis.bpm} BPM · ${generatedCount} model suggestions. ${track.analysis.warning}`
+      : `Auto-cue estimate: ~${track.analysis.bpm} BPM · ${track.analysis.profile} profile · ` +
+        `${generatedCount} generated cues. ${track.analysis.warning}`;
   } else if (generatedCount) {
     elements.analysisNote.hidden = false;
     elements.analysisNote.textContent =
@@ -577,18 +595,39 @@ async function analyzeFile(track, profile) {
   }
 }
 
+async function analyzeFileWithAi(track) {
+  const response = await fetch("/api/ai-analyze", {
+    method: "POST",
+    headers: {
+      "Content-Type": track.file.type || "application/octet-stream",
+      "X-Audio-Filename": encodeURIComponent(track.file.name),
+    },
+    body: track.file,
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error || `Local AI analysis failed (${response.status}).`);
+  }
+  return result;
+}
+
 function yieldToBrowser() {
   return new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
-async function autoCueQueue() {
+async function runAutoCueQueue(method) {
   const localTracks = state.tracks.filter((track) => track.file);
   if (!localTracks.length) {
     showStatus("Add or relink downloaded audio files before auto-cueing.", "error");
     return;
   }
+  if (method === "local-ai" && !state.aiAvailable) {
+    showStatus(elements.aiCueHelp.textContent, "error");
+    return;
+  }
 
   state.isAnalyzing = true;
+  state.analyzingMethod = method;
   elements.audioPlayer.pause();
   render();
   const failures = [];
@@ -596,19 +635,31 @@ async function autoCueQueue() {
   const profile = elements.genreProfile.value;
 
   for (const [index, track] of localTracks.entries()) {
-    showStatus(`Analyzing track ${index + 1} of ${localTracks.length}: ${track.name}…`);
+    showStatus(
+      method === "local-ai"
+        ? `Analyzing track ${index + 1} of ${localTracks.length} with local AI: ${track.name}…`
+        : `Analyzing track ${index + 1} of ${localTracks.length}: ${track.name}…`,
+    );
     await yieldToBrowser();
     try {
-      const result = await analyzeFile(track, profile);
-      const proposedCues = [
-        ...result.memoryCues.map((cue) => ({ id: makeId(), ...cue })),
-        ...result.hotCues.map((cue) => ({ id: makeId(), ...cue })),
-      ];
+      const result = method === "local-ai"
+        ? await analyzeFileWithAi(track)
+        : await analyzeFile(track, profile);
+      const suggestedCues = method === "local-ai"
+        ? createAiCueDrafts(result, track.durationSec)
+        : [
+          ...result.memoryCues.map((cue) => ({ ...cue, method: "heuristic" })),
+          ...result.hotCues.map((cue) => ({ ...cue, method: "heuristic" })),
+        ];
+      const proposedCues = suggestedCues.map((cue) => ({ id: makeId(), ...cue }));
       track.cues = mergeAutoCues(track.cues, proposedCues);
       track.analysis = {
         bpm: result.bpm,
-        profile: result.profile,
-        warning: result.warning,
+        profile: method === "heuristic" ? result.profile : null,
+        method,
+        warning: method === "local-ai"
+          ? "AI section labels and positions are estimates; review them by listening."
+          : result.warning,
       };
       track.analysisError = null;
       analyzed += 1;
@@ -621,15 +672,42 @@ async function autoCueQueue() {
   }
 
   state.isAnalyzing = false;
+  state.analyzingMethod = null;
   render();
   const unlinkedCount = state.tracks.length - localTracks.length;
   const summary = [
-    `Auto-cue finished: analyzed ${analyzed} of ${localTracks.length} local tracks.`,
+    `${method === "local-ai" ? "Local AI auto-cue" : "Auto-cue"} finished: analyzed ${analyzed} of ${localTracks.length} local tracks.`,
     failures.length ? `${failures.length} track${failures.length === 1 ? "" : "s"} need manual review.` : "",
     unlinkedCount ? `${unlinkedCount} track${unlinkedCount === 1 ? "" : "s"} skipped because audio is not linked.` : "",
     "Existing manual cues were preserved; review all automatic suggestions.",
   ].filter(Boolean).join(" ");
   showStatus(summary, failures.length ? "error" : "success");
+}
+
+async function autoCueQueue() {
+  await runAutoCueQueue("heuristic");
+}
+
+async function autoCueQueueWithAi() {
+  await runAutoCueQueue("local-ai");
+}
+
+async function checkLocalAiAvailability() {
+  try {
+    const response = await fetch("/api/ai-status", { headers: { Accept: "application/json" } });
+    const status = await response.json();
+    if (!response.ok) {
+      throw new Error(status.message || `Local AI status check failed (${response.status}).`);
+    }
+    state.aiAvailable = status.available === true;
+    elements.aiCueHelp.textContent = status.message;
+  } catch (error) {
+    state.aiAvailable = false;
+    elements.aiCueHelp.textContent = error instanceof Error
+      ? `Could not check local AI: ${error.message}`
+      : "Could not check local AI. Restart CuePilot and try again.";
+  }
+  render();
 }
 
 function addCue() {
@@ -771,6 +849,7 @@ function handleCueListChange(event) {
   }
   cue.label = label;
   cue.source = "manual";
+  delete cue.method;
   delete cue.reason;
   delete cue.confidence;
   render();
@@ -832,6 +911,7 @@ function bindEvents() {
   });
   elements.addCueButton.addEventListener("click", addCue);
   elements.autoCueButton.addEventListener("click", autoCueQueue);
+  elements.aiCueButton.addEventListener("click", autoCueQueueWithAi);
   elements.cueKind.addEventListener("change", () => {
     const isHot = elements.cueKind.value === "hot";
     elements.hotSlotField.hidden = !isHot;
@@ -896,6 +976,7 @@ function bindEvents() {
 function main() {
   bindEvents();
   render();
+  checkLocalAiAvailability();
 }
 
 main();

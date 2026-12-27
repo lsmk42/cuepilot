@@ -2,6 +2,7 @@ export const HOT_CUE_SLOTS = Object.freeze(["A", "B", "C", "D", "E", "F", "G", "
 export const PROJECT_FORMAT = "cuepilot-project";
 export const PROJECT_VERSION = 1;
 const LEGACY_PROJECT_FORMAT = "cuebatch-project";
+const CUE_METHODS = new Set(["heuristic", "local-ai"]);
 
 export function getNextHotCueSlot(cues) {
   const usedSlots = new Set(
@@ -85,6 +86,7 @@ export function makeProjectSnapshot(tracks, exportedAt = new Date().toISOString(
         positionSec: cue.positionSec,
         label: cue.label,
         ...(cue.source === "auto" ? { source: "auto" } : {}),
+        ...(cue.method ? { method: cue.method } : {}),
         ...(cue.reason ? { reason: cue.reason } : {}),
         ...(cue.confidence ? { confidence: cue.confidence } : {}),
         ...(cue.kind === "hot" ? { slot: cue.slot } : {}),
@@ -156,6 +158,9 @@ export function parseProject(text) {
       if (cue.source !== undefined && cue.source !== "auto" && cue.source !== "manual") {
         throw new Error(`Track ${trackIndex + 1}, cue ${cueIndex + 1} has an invalid source.`);
       }
+      if (cue.method !== undefined && !CUE_METHODS.has(cue.method)) {
+        throw new Error(`Track ${trackIndex + 1}, cue ${cueIndex + 1} has an invalid analysis method.`);
+      }
       if (cue.reason !== undefined && typeof cue.reason !== "string") {
         throw new Error(`Track ${trackIndex + 1}, cue ${cueIndex + 1} has an invalid explanation.`);
       }
@@ -169,6 +174,7 @@ export function parseProject(text) {
         id: cue.id,
         ...validated,
         ...(cue.source === "auto" ? { source: "auto" } : {}),
+        ...(cue.method ? { method: cue.method } : {}),
         ...(cue.reason ? { reason: cue.reason } : {}),
         ...(cue.confidence ? { confidence: cue.confidence } : {}),
       });

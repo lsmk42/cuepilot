@@ -32,7 +32,7 @@
           </div>
           <div class="intro-note">
             <span class="note-icon" aria-hidden="true">✳</span>
-            <p><strong>Auto-cue, then review.</strong><br>It estimates beat phrases and energy shifts locally. It does not edit Rekordbox yet.</p>
+            <p><strong>Auto-cue, then review.</strong><br>Choose quick estimates or optional on-device AI. Review every cue; Rekordbox stays unchanged.</p>
           </div>
         </section>
 
@@ -74,6 +74,10 @@
               <span aria-hidden="true">✳</span> Auto-cue queue
             </button>
             <p class="auto-cue-help">Analyzes local audio, estimates an 8-bar phrase grid, and suggests labeled cues.</p>
+            <button class="button button-ai" id="ai-cue-button" type="button" disabled>
+              <span aria-hidden="true">✦</span> Auto-cue with local AI
+            </button>
+            <p class="auto-cue-help" id="ai-cue-help">Checking local AI support…</p>
 
             <div class="queue-toolbar">
               <span id="queue-hint">Downloaded audio files only</span>

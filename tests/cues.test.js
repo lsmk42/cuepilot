@@ -93,7 +93,7 @@ test("project round-trip keeps cue data but not file paths or audio bytes", () =
     file: { audio: "not serialized" },
     cues: [
       { id: "memory-1", kind: "memory", positionSec: 12.5, label: "Verse" },
-      { id: "hot-1", kind: "hot", positionSec: 45, label: "Hook", slot: "A", source: "auto", reason: "Energy rise.", confidence: "medium" },
+      { id: "hot-1", kind: "hot", positionSec: 45, label: "Hook", slot: "A", source: "auto", method: "local-ai", reason: "Model section.", confidence: "medium" },
     ],
   }];
   const serialized = serializeProject(tracks, "2026-01-01T00:00:00.000Z");
