@@ -19,15 +19,19 @@ flowchart LR
   Model -->|beats, downbeats, sections| Server
   Analyzer -->|reviewable cue proposals| Browser
   Server -->|reviewable cue proposals| Browser
+  Browser -->|automatic local session save| Storage[Browser IndexedDB]
+  Storage -->|restore on reload| Browser
   Browser -->|explicit export| Project[Local CuePilot JSON / CSV]
   Server[Python static server on 127.0.0.1] -->|HTML, CSS, JavaScript only| Browser
 ```
 
-There is no database, cloud analysis, authentication, or telemetry. The
-optional local AI endpoint receives selected audio only over loopback, passes
-it to a local model worker, and deletes its temporary copy after analysis.
-First-time dependency and model setup may access package and model hosts to
-download software and weights; audio is not sent to those hosts.
+There is no server-side database, cloud analysis, authentication, or telemetry.
+The browser uses IndexedDB on this machine to automatically persist the current
+session and its audio; that data is scoped to this browser origin. The optional
+local AI endpoint receives selected audio only over loopback, passes it to a
+local model worker, and deletes its temporary copy after analysis. First-time
+dependency and model setup may access package and model hosts to download
+software and weights; audio is not sent to those hosts.
 
 ## 2. Components
 
@@ -38,6 +42,7 @@ download software and weights; audio is not sent to those hosts.
 | `app/analyzer.js` | Estimate beat pulse, tempo, 8-bar phrase grid, and sustained energy changes |
 | `app/ai-cues.js` | Convert local model section boundaries into memory and hot-cue drafts |
 | `app/cues.js` | Cue validation, preservation of manual cues, and versioned project format |
+| `app/local-session.js` | Store and restore the working session and audio in browser IndexedDB |
 | `scripts/ai_worker.py` | Invoke the optional All-In-One MLX model and return structured analysis |
 | `requirements-ai.txt` | Pin optional Apple Silicon model dependency |
 | `app/index.html`, `app/styles.css` | Local user interface |
@@ -47,16 +52,21 @@ download software and weights; audio is not sent to those hosts.
 
 ```text
 User selects local audio
-  → browser holds File objects in memory
+  → browser stores File objects and session metadata in local IndexedDB
+  → browser restores the session from IndexedDB after reload
   → selected track is decoded for waveform peaks and playback
   → either local heuristics or the optional local AI model estimates structure
   → generated memory and A–H hot cues are reviewed/edited by the user
-  → explicit JSON/CSV download
+  → automatic local session save and optional JSON/CSV download
 ```
 
-No data is implicitly persisted. JSON project files contain filenames, file sizes, durations, and cue metadata, not
-audio bytes or absolute file paths. After reopening a project, the user can
-re-add matching files to relink them.
+The current session is automatically persisted in the browser's IndexedDB,
+including local audio files, cues, the selected track, and the cue-label
+profile. Browser storage is local to the app's origin and may be removed when
+site data is cleared. JSON project files remain portable backups containing
+filenames, file sizes, durations, and cue metadata, not audio bytes or absolute
+file paths. After reopening a project file, the user can re-add matching files
+to relink them.
 
 For AI analysis, the browser posts one selected audio file to the same-machine
 loopback server. The server enforces a supported audio extension and size cap,

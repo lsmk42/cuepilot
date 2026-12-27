@@ -20,8 +20,10 @@ python3 scripts/serve.py
 ```
 
 Open <http://127.0.0.1:8765>. The server binds to loopback only and serves the
-app and its optional local analysis endpoint; it has no database, login, or
-cloud audio-analysis service.
+app and its optional local analysis endpoint; the app has no server-side
+database, login, or cloud audio-analysis service. CuePilot automatically saves
+the current queue, cues, and selected audio to this browser's on-device storage
+so the session can be restored after a reload.
 
 Stop it with `Ctrl+C`.
 
@@ -62,8 +64,10 @@ model progress percentage.
    skipped tracks; the AI activity log keeps the per-track details.
 4. Listen, review the suggestions, and edit labels or add/remove cues. Automatic
    labels are estimates, not guarantees of musical meaning.
-5. Export a CuePilot project JSON as your local working file. You can reopen it
-   later and relink the audio by adding files with the same filenames and sizes.
+5. CuePilot automatically restores the current session from this browser's
+   local storage, including its audio. Use **Save project** to download a
+   portable JSON backup; that file contains cues and track details, not audio,
+   so reopening it in another browser requires adding the matching audio files.
 6. Export a CSV if you want a quick reference sheet.
 
 Suggested section labels include Intro, Verse, Hook / Chorus, Build, Drop /
@@ -85,9 +89,12 @@ CuePilot has not yet been evaluated against DJ-reviewed real-track cue maps.
 
 ## Scope and safety
 
-- No external audio upload, accounts, database, telemetry, or automatic Rekordbox
-  library mutation. Optional AI setup and first use may download software and
-  model weights; inference itself runs on-device.
+- No external audio upload, accounts, server-side database, telemetry, or
+  automatic Rekordbox library mutation. Session data and audio are stored in
+  this browser's on-device storage. Clearing this browser's site data removes
+  the automatic session, so use **Save project** for a portable cue backup.
+  Optional AI setup and first use may download software and model weights;
+  inference itself runs on-device.
 - Automatic timing is an estimate from a beat pulse, an 8-bar phrase grid, and
   sustained energy changes, or from the optional music-structure model. Neither
   method guarantees exact cue positions or semantic section labels.
