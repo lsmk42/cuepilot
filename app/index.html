@@ -60,7 +60,9 @@
                 <p class="eyebrow">YOUR PREP LIST</p>
                 <h2>Tracks <span class="heading-count" id="queue-heading-count">0</span></h2>
               </div>
-              <button class="icon-button" id="add-tracks-button" type="button" aria-label="Add tracks" title="Add tracks">+</button>
+              <button class="button button-add-track" id="add-tracks-button" type="button">
+                <span aria-hidden="true">+</span> Add tracks
+              </button>
             </div>
 
             <button class="drop-zone" id="drop-zone" type="button">
@@ -101,7 +103,12 @@
               <div class="empty-art" aria-hidden="true"><span>♪</span><i></i><i></i><i></i><i></i></div>
               <p class="eyebrow">START WITH A TRACK</p>
               <h2>Your set starts here.</h2>
-              <p>Add downloaded audio, select a track, and put markers where you want to remember something.</p>
+              <p>Add your local audio, choose an analyzer, then review and export your cues.</p>
+              <ol class="prep-steps" aria-label="Cue preparation steps">
+                <li class="is-current" aria-current="step"><span>01</span><strong>Add tracks</strong></li>
+                <li><span>02</span><strong>Generate cues</strong></li>
+                <li><span>03</span><strong>Review &amp; export</strong></li>
+              </ol>
               <button class="button button-primary" id="empty-add-button" type="button">Add tracks</button>
             </div>
 
