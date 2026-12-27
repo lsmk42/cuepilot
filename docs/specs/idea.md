@@ -22,7 +22,7 @@
 | | |
 |--|--|
 | **Possible value** | Automatically draft an at-a-glance cue map for each local track, with editable labels, waveform review, and an easy-to-save local project. |
-| **Why this approach?** | Estimate beat/phrase timing and notable energy changes locally, explain what the heuristic used, and let the DJ review it. Add Rekordbox integration only after its accuracy and write safety are demonstrated. |
+| **Why this approach?** | Offer lightweight beat/phrase heuristics and optional on-device music-structure analysis, explain the method, and let the DJ review it. Add Rekordbox integration only after accuracy and write safety are demonstrated. |
 | **Not doing initially** | Accounts, hosted services, cloud audio analysis, a database, streaming-service tracks, or direct Rekordbox library writes. |
 
 ### Cue conventions

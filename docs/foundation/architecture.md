@@ -1,35 +1,45 @@
 # CuePilot Architecture
 
-**Status:** Initial local-only implementation
+**Status:** Local-only implementation with optional AI analysis
 **Related documents:** [Product idea](../specs/idea.md) · [Requirements](../specs/requirements.md)
 
 ## 1. System overview
 
-CuePilot is a static browser application served from a Python standard-library
-HTTP server bound to loopback. The browser receives selected audio through the
-File API and decodes only the selected track for waveform rendering.
+CuePilot is a browser application served from a Python standard-library HTTP
+server bound to loopback. The browser receives selected audio through the File
+API and decodes only the selected track for waveform rendering.
 
 ```mermaid
 flowchart LR
   Files[Local audio files] -->|explicit file selection| Browser[Browser app]
-  Browser -->|decode and analyze selected tracks| WebAudio[Browser audio APIs]
-  WebAudio --> Analyzer[Local beat, phrase, energy heuristics]
+  Browser -->|heuristic mode| WebAudio[Browser audio APIs]
+  WebAudio --> Analyzer[Beat, phrase, energy heuristics]
+  Browser -->|explicit local upload| Server
+  Server -->|temporary audio file| Model[Optional All-In-One MLX worker]
+  Model -->|beats, downbeats, sections| Server
   Analyzer -->|reviewable cue proposals| Browser
+  Server -->|reviewable cue proposals| Browser
   Browser -->|explicit export| Project[Local CuePilot JSON / CSV]
   Server[Python static server on 127.0.0.1] -->|HTML, CSS, JavaScript only| Browser
 ```
 
-There is no database, API, cloud service, authentication, or telemetry. The
-server does not receive audio content; it only serves the static application.
+There is no database, cloud analysis, authentication, or telemetry. The
+optional local AI endpoint receives selected audio only over loopback, passes
+it to a local model worker, and deletes its temporary copy after analysis.
+First-time dependency and model setup may access package and model hosts to
+download software and weights; audio is not sent to those hosts.
 
 ## 2. Components
 
 | Component | Responsibility |
 |-----------|----------------|
-| `scripts/serve.py` | Serve static files on loopback only |
+| `scripts/serve.py` | Serve the app and optional analysis endpoint on loopback only |
 | `app/main.js` | Queue tracks, batch analysis, playback, cue editing, project import/export |
 | `app/analyzer.js` | Estimate beat pulse, tempo, 8-bar phrase grid, and sustained energy changes |
+| `app/ai-cues.js` | Convert local model section boundaries into memory and hot-cue drafts |
 | `app/cues.js` | Cue validation, preservation of manual cues, and versioned project format |
+| `scripts/ai_worker.py` | Invoke the optional All-In-One MLX model and return structured analysis |
+| `requirements-ai.txt` | Pin optional Apple Silicon model dependency |
 | `app/index.html`, `app/styles.css` | Local user interface |
 | `tests/` | Validate cue constraints and project serialization |
 
@@ -38,8 +48,8 @@ server does not receive audio content; it only serves the static application.
 ```text
 User selects local audio
   → browser holds File objects in memory
-  → selected track is decoded for waveform peaks, playback, and analysis
-  → local heuristics estimate tempo, phrase starts, and energy transitions
+  → selected track is decoded for waveform peaks and playback
+  → either local heuristics or the optional local AI model estimates structure
   → generated memory and A–H hot cues are reviewed/edited by the user
   → explicit JSON/CSV download
 ```
@@ -47,6 +57,12 @@ User selects local audio
 No data is implicitly persisted. JSON project files contain filenames, file sizes, durations, and cue metadata, not
 audio bytes or absolute file paths. After reopening a project, the user can
 re-add matching files to relink them.
+
+For AI analysis, the browser posts one selected audio file to the same-machine
+loopback server. The server enforces a supported audio extension and size cap,
+writes the upload to a temporary file, invokes the model worker, and deletes
+the file after the response. The model package and weights are installed or
+downloaded separately and are not bundled in the repository.
 
 ## 4. Cue model
 
@@ -60,13 +76,11 @@ Each cue contains:
 | `slot` | `A`–`H` for hot cues; omitted for memory cues |
 
 Hot cue slots are unique per track and capped at eight. Memory cues are
-uncapped. Structural labels are user-selected; the editor does not infer
-all musical meaning. Automatic suggestions use a beat pulse, assume 4/4 for an
-approximate 8-bar grid, and detect sustained average-energy shifts. The
-selected genre profile changes the labels used for detected rises; it does not
-train a model or inspect lyrics/vocals. Low-confidence timing failures are
-reported rather than silently falling back to guessed BPM. Generated cues are
-tagged and re-runs preserve manual cues.
+uncapped. The browser heuristic estimates beat/phrase timing and energy shifts.
+The optional local model estimates beat/downbeat times and labeled structural
+sections; section boundaries become memory cues, and selected sections become
+hot cues. The model does not provide calibrated cue confidence. Generated cues
+are tagged by method and re-runs preserve manual cues.
 
 Memory cues mark estimated phrase starts. Hot cues prioritize the track start,
 stronger transitions, the last phrase, and spaced phrase points, capped at

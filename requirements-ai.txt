@@ -1,0 +1,2 @@
+all-in-one-mlx==1.0.14
+demucs-mlx[convert]==1.4.14

@@ -2,7 +2,8 @@
 
 CuePilot is a local-first cue-preparation prototype for DJs learning to organize
 tracks for a set. It runs on your Mac in a browser tab served from localhost.
-Audio is selected and processed by the browser; it is not uploaded to a server.
+Audio stays on this Mac; optional AI analysis sends the selected track only to
+CuePilot's loopback server, never to an external service.
 
 > **Current MVP:** auto-analyze a queue of local tracks, estimate tempo and
 > 8-bar phrases, suggest memory/hot cues, review/edit them, then export or
@@ -19,19 +20,46 @@ python3 scripts/serve.py
 ```
 
 Open <http://127.0.0.1:8765>. The server binds to loopback only and serves the
-static app; it has no API, database, login, or external service connection.
+app and its optional local analysis endpoint; it has no database, login, or
+cloud audio-analysis service.
 
 Stop it with `Ctrl+C`.
+
+## Optional local AI analysis
+
+The regular **Auto-cue queue** uses the lightweight browser heuristic. On an
+Apple Silicon Mac, the optional **Auto-cue with local AI** uses
+[all-in-one-mlx](https://github.com/ssmall256/all-in-one-mlx) to estimate tempo,
+beats, downbeats, section boundaries, and section labels.
+
+AI setup requires macOS 14+, Apple Silicon, and Python 3.10 or newer. It installs
+substantial model dependencies into a project-local virtual environment:
+
+```sh
+brew install python@3.12
+python3.12 -m venv .venv-ai
+.venv-ai/bin/python -m pip install -r requirements-ai.txt
+.venv-ai/bin/python scripts/serve.py
+```
+
+On the first AI analysis, the model may download its weights. The selected
+audio is sent only to CuePilot's loopback server, analyzed on this Mac, and
+removed from its temporary file after analysis. The model does not return
+calibrated confidence scores; review every cue by listening. Use regular
+**Auto-cue queue** if AI dependencies are not installed or a track format is
+unsupported. The AI activity log shows per-track requests, results, and errors;
+it is kept in the page session, is not saved with projects, and reports no
+model progress percentage.
 
 ## Use
 
 1. Add downloaded audio files with **Add tracks** or drag them onto the queue.
 2. Select a track and wait for its waveform to render.
-3. Choose a cue-label profile and click **Auto-cue queue**. CuePilot analyzes
-   each linked track locally, then adds an estimated phrase map and up to eight
-   hot-cue suggestions. It preserves manually added cues when you re-run it.
+3. Choose a cue-label profile and click **Auto-cue queue** for the lightweight
+   heuristic, or **Auto-cue with local AI** when its local model is installed.
+   Both add memory and hot-cue suggestions while preserving manually added cues.
 4. Listen, review the suggestions, and edit labels or add/remove cues. Automatic
-   labels are based on beat and energy changes, not vocal or lyric detection.
+   labels are estimates, not guarantees of musical meaning.
 5. Export a CuePilot project JSON as your local working file. You can reopen it
    later and relink the audio by adding files with the same filenames and sizes.
 6. Export a CSV if you want a quick reference sheet.
@@ -42,25 +70,25 @@ every genre or track has every section.
 
 ## How automatic cueing works
 
-CuePilot analyzes each selected audio file in your browser. It estimates tempo
-from repeating changes in the audio level, assumes 4/4 time for an 8-bar phrase
-grid, and detects sustained energy rises and drops. Memory-cue suggestions mark
-the estimated phrases; hot-cue suggestions prioritize the track start, stronger
-transitions, and spaced phrase points. The selected profile chooses wording
-such as Drop / Peak for House or Hook / Chorus for vocal genres.
+The regular browser analyzer estimates tempo from repeating changes in the audio
+level, assumes 4/4 time for an 8-bar phrase grid, and detects sustained energy
+rises and drops. Its phrase grid starts at the beginning of the track.
 
-This is transparent signal processing, not a trained music model. It does
-**not** detect lyrics or vocals, so a Hook / Chorus label is an energy-based
-guess. Review the cue list and listen before using it. Tracks without a stable
-beat pulse are reported for manual cueing.
+The optional local AI model analyzes beats, downbeats, and labeled sections.
+Memory cues mark its section boundaries, aligned to a nearby downbeat when one
+is available. Hot cues prioritize the intro, chorus/hook, bridge/breakdown, and
+outro. The model does not output calibrated cue confidence, and its section
+labels are still predictions: review the cue list and listen before using them.
+CuePilot has not yet been evaluated against DJ-reviewed real-track cue maps.
 
 ## Scope and safety
 
-- No cloud analysis, accounts, database, telemetry, or automatic Rekordbox
-  library mutation.
+- No external audio upload, accounts, database, telemetry, or automatic Rekordbox
+  library mutation. Optional AI setup and first use may download software and
+  model weights; inference itself runs on-device.
 - Automatic timing is an estimate from a beat pulse, an 8-bar phrase grid, and
-  sustained energy changes. It cannot reliably identify vocals, lyrics, or
-  exact Verse/Chorus boundaries. Review every suggestion before using it.
+  sustained energy changes, or from the optional music-structure model. Neither
+  method guarantees exact cue positions or semantic section labels.
 - Existing Rekordbox cues are untouched because CuePilot currently has no
   Rekordbox write path.
 - Before adding integration, verify import/export behavior using a duplicate
@@ -69,11 +97,13 @@ beat pulse are reported for manual cueing.
 
 ## Development checks
 
-There are no runtime package dependencies.
+The regular app has no runtime package dependencies. The optional AI model
+dependencies are listed in `requirements-ai.txt`.
 
 ```sh
 npm test
 node --check app/main.js
+python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
 Product decisions and implementation boundaries are documented in
