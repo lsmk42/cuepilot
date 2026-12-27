@@ -25,7 +25,8 @@ python3 scripts/serve.py
 Replace `/path/to/cuepilot` with the folder's actual location. The server prints
 its local URL; open <http://127.0.0.1:8765/app/> in your browser. Keep Terminal
 open while using CuePilot, and press `Ctrl+C` there to stop it. No VS Code
-window is required.
+window is required. This starts the regular browser analyzer; the **Auto-cue
+with local AI** button remains disabled in this mode.
 
 The server binds to loopback only and serves the app and optional local analysis
 endpoint; the app has no server-side database, login, or cloud audio-analysis
@@ -42,19 +43,27 @@ Apple Silicon Mac, the optional **Auto-cue with local AI** uses
 [all-in-one-mlx](https://github.com/ssmall256/all-in-one-mlx) to estimate tempo,
 beats, downbeats, section boundaries, and section labels.
 
-AI setup requires macOS 14+, Apple Silicon, and Python 3.10 or newer. It installs
-substantial model dependencies into a project-local virtual environment:
+To enable the AI button, run these commands in macOS Terminal from the CuePilot
+project folder. Setup requires macOS 14+, Apple Silicon, and Python 3.10 or
+newer. These commands install Python, create a project-local virtual
+environment, and install the AI dependencies; you only need to do this once:
 
 ```sh
 brew install python@3.12
 python3.12 -m venv .venv-ai
 .venv-ai/bin/python -m pip install -r requirements-ai.txt
+```
+
+Start the AI-enabled server in Terminal:
+
+```sh
 ./.venv-ai/bin/python scripts/serve.py --port 8766
 ```
 
-This starts the same CuePilot server with the AI dependencies enabled; there is
-no separate AI server to start. Open <http://127.0.0.1:8766/app/>. You can run
-the command directly without activating the virtual environment.
+Open <http://127.0.0.1:8766/app/> in your browser and keep Terminal open while
+using CuePilot. This is the same CuePilot server with AI enabled; there is no
+separate AI server to start. You can run the command directly without
+activating the virtual environment. Press `Ctrl+C` in Terminal to stop it.
 
 On the first AI analysis, the model may download its weights. The selected
 audio is sent only to CuePilot's loopback server, analyzed on this Mac, and
