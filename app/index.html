@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10110f">
+    <title>CuePilot — local DJ prep</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="CuePilot home">
+          <span class="brand-mark" aria-hidden="true">C</span>
+          <span>CuePilot</span>
+        </a>
+        <div class="topbar-actions">
+          <span class="local-badge"><span></span> Local only</span>
+          <button class="button button-quiet" id="open-project-button" type="button">Open project</button>
+          <button class="button button-quiet" id="export-project-button" type="button" disabled>Save project</button>
+          <button class="button button-primary" id="export-csv-button" type="button" disabled>Export cue sheet</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="intro">
+          <div>
+            <p class="eyebrow">YOUR LOCAL DJ WORKBENCH</p>
+            <h1>Get to know your tracks.<br><span>Set your cues.</span></h1>
+            <p class="intro-copy">Listen, map the moments that matter, and keep a cue plan you can edit. Your audio stays on this Mac.</p>
+          </div>
+          <div class="intro-note">
+            <span class="note-icon" aria-hidden="true">✳</span>
+            <p><strong>Auto-cue, then review.</strong><br>It estimates beat phrases and energy shifts locally. It does not edit Rekordbox yet.</p>
+          </div>
+        </section>
+
+        <section class="summary" aria-label="Session summary">
+          <div class="summary-card"><span class="summary-label">TRACKS</span><strong id="track-count">0</strong></div>
+          <div class="summary-card"><span class="summary-label">CUES PLACED</span><strong id="cue-count">0</strong></div>
+          <div class="summary-card"><span class="summary-label">SET LENGTH</span><strong id="set-length">—</strong></div>
+          <label class="summary-card profile-card">
+          <span class="summary-label">CUE LABEL PROFILE</span>
+          <select id="genre-profile" aria-label="Cue label profile">
+            <option value="mixed">Mixed / general</option>
+            <option value="house">House</option>
+            <option value="rnb">R&amp;B</option>
+            <option value="hip-hop">Hip-hop</option>
+            <option value="pop">Pop</option>
+            <option value="afrobeats">Afrobeats</option>
+          </select>
+          </label>
+        </section>
+
+        <section class="workspace" aria-label="Cue editing workspace">
+          <aside class="queue-panel panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">YOUR PREP LIST</p>
+                <h2>Tracks <span class="heading-count" id="queue-heading-count">0</span></h2>
+              </div>
+              <button class="icon-button" id="add-tracks-button" type="button" aria-label="Add tracks" title="Add tracks">+</button>
+            </div>
+
+            <button class="drop-zone" id="drop-zone" type="button">
+              <span class="drop-icon" aria-hidden="true">↥</span>
+              <strong>Drop your tracks here</strong>
+              <span>or click to browse local audio files</span>
+            </button>
+            <input id="audio-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.aif,.aiff,.flac,.ogg,.opus" multiple hidden>
+            <input id="project-input" type="file" accept="application/json,.json" hidden>
+            <button class="button button-auto" id="auto-cue-button" type="button" disabled>
+              <span aria-hidden="true">✳</span> Auto-cue queue
+            </button>
+            <p class="auto-cue-help">Analyzes local audio, estimates an 8-bar phrase grid, and suggests labeled cues.</p>
+
+            <div class="queue-toolbar">
+              <span id="queue-hint">Downloaded audio files only</span>
+              <button class="text-button" id="clear-queue-button" type="button" hidden>Clear list</button>
+            </div>
+            <ol class="track-list" id="track-list" aria-label="Track queue"></ol>
+          </aside>
+
+          <section class="studio-panel panel" aria-label="Selected track and cues">
+            <div class="empty-studio" id="empty-studio">
+              <div class="empty-art" aria-hidden="true"><span>♪</span><i></i><i></i><i></i><i></i></div>
+              <p class="eyebrow">START WITH A TRACK</p>
+              <h2>Your set starts here.</h2>
+              <p>Add downloaded audio, select a track, and put markers where you want to remember something.</p>
+              <button class="button button-primary" id="empty-add-button" type="button">Add tracks</button>
+            </div>
+
+            <div class="studio-content" id="studio-content" hidden>
+              <div class="track-heading">
+                <div class="track-art" aria-hidden="true">♫</div>
+                <div class="track-heading-text">
+                  <p class="eyebrow">NOW PREPPING</p>
+                  <h2 id="current-track-name"></h2>
+                  <p class="track-file" id="current-track-file"></p>
+                </div>
+                <button class="text-button remove-track-button" id="remove-track-button" type="button">Remove track</button>
+              </div>
+
+              <div class="audio-player">
+                <audio id="audio-player" controls preload="metadata"></audio>
+                <div class="waveform-wrap">
+                  <canvas id="waveform" role="img" aria-label="Track waveform. Click to seek."></canvas>
+                  <div class="waveform-message" id="waveform-message">Loading waveform…</div>
+                  <div class="waveform-footer">
+                    <span>Click the waveform to seek</span>
+                    <span id="waveform-cue-count">0 markers</span>
+                  </div>
+                </div>
+              </div>
+              <p class="analysis-note" id="analysis-note" hidden></p>
+
+              <div class="cue-editor">
+                <div class="cue-editor-heading">
+                  <div>
+                    <p class="eyebrow">BUILD YOUR ROADMAP</p>
+                    <h3>Add a cue at the playhead</h3>
+                  </div>
+                  <span class="cue-limit">HOT CUES <b id="hot-cue-count">0</b><span>/ 8</span></span>
+                </div>
+                <div class="cue-form">
+                  <label class="field field-type">
+                    <span>Cue type</span>
+                    <select id="cue-kind">
+                      <option value="memory">Memory cue</option>
+                      <option value="hot">Hot cue</option>
+                    </select>
+                  </label>
+                  <label class="field field-slot" id="hot-slot-field" hidden>
+                    <span>Hot-cue slot</span>
+                    <select id="hot-cue-slot"></select>
+                  </label>
+                  <label class="field field-label">
+                    <span>Label</span>
+                    <input id="cue-label" type="text" maxlength="80" list="cue-label-options" placeholder="e.g. Intro, Verse, first vocal" autocomplete="off">
+                    <datalist id="cue-label-options">
+                      <option value="Intro"></option>
+                      <option value="Verse"></option>
+                      <option value="Hook / Chorus"></option>
+                      <option value="Build"></option>
+                      <option value="Drop / Peak"></option>
+                      <option value="Breakdown / Bridge"></option>
+                      <option value="Outro"></option>
+                    </datalist>
+                  </label>
+                  <button class="button button-primary add-cue-button" id="add-cue-button" type="button">Add cue <span id="cue-time-preview">at 0:00</span></button>
+                </div>
+              </div>
+
+              <div class="cue-list-section">
+                <div class="cue-list-heading">
+                  <h3>Track cues</h3>
+                  <span id="track-cue-count">No cues yet</span>
+                </div>
+                <div class="cue-list" id="cue-list"></div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <div class="status-message" id="status-message" role="status" aria-live="polite"></div>
+        <p class="privacy-footnote"><span aria-hidden="true">●</span> Local session · No account · No cloud · No changes to Rekordbox</p>
+      </main>
+    </div>
+  </body>
+</html>
