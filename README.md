@@ -15,15 +15,23 @@ CuePilot's loopback server, never to an external service.
 
 Requirements: Python 3.9+ and a modern browser with Web Audio support.
 
+Open macOS Terminal, change to the CuePilot project folder, and start the app:
+
 ```sh
+cd /path/to/cuepilot
 python3 scripts/serve.py
 ```
 
-Open <http://127.0.0.1:8765>. The server binds to loopback only and serves the
-app and its optional local analysis endpoint; the app has no server-side
-database, login, or cloud audio-analysis service. CuePilot automatically saves
-the current queue, cues, and selected audio to this browser's on-device storage
-so the session can be restored after a reload.
+Replace `/path/to/cuepilot` with the folder's actual location. The server prints
+its local URL; open <http://127.0.0.1:8765/app/> in your browser. Keep Terminal
+open while using CuePilot, and press `Ctrl+C` there to stop it. No VS Code
+window is required.
+
+The server binds to loopback only and serves the app and optional local analysis
+endpoint; the app has no server-side database, login, or cloud audio-analysis
+service. CuePilot automatically saves the current queue, cues, and selected
+audio to this browser's on-device storage so the session can be restored after a
+reload.
 
 Stop it with `Ctrl+C`.
 
@@ -41,8 +49,12 @@ substantial model dependencies into a project-local virtual environment:
 brew install python@3.12
 python3.12 -m venv .venv-ai
 .venv-ai/bin/python -m pip install -r requirements-ai.txt
-.venv-ai/bin/python scripts/serve.py
+./.venv-ai/bin/python scripts/serve.py --port 8766
 ```
+
+This starts the same CuePilot server with the AI dependencies enabled; there is
+no separate AI server to start. Open <http://127.0.0.1:8766/app/>. You can run
+the command directly without activating the virtual environment.
 
 On the first AI analysis, the model may download its weights. The selected
 audio is sent only to CuePilot's loopback server, analyzed on this Mac, and

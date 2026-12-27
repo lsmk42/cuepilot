@@ -50,13 +50,26 @@
 3. Listen, correct or add cues, then export a local CuePilot project JSON or
    CSV reference sheet.
 
-The current version does not alter Rekordbox. A future integration can import a
-Rekordbox playlist and apply reviewed cues after a safe, version-specific
-round-trip has been proven. Automatic labels are based on estimated beat
-phrases and energy transitions; this is not lyric, vocal, or definitive
-musical-section recognition.
+The current version does not alter Rekordbox. Automatic labels are based on
+estimated beat phrases and energy transitions; this is not lyric, vocal, or
+definitive musical-section recognition.
 
-## 6. How to validate the idea
+## 6. Next iteration: Rekordbox cue exchange
+
+Let the DJ move a prepared batch between CuePilot and Rekordbox: bring selected
+Rekordbox tracks or playlists into the preparation workflow, analyze and review
+their cues in CuePilot, then export a Rekordbox-compatible result that can be
+loaded into Rekordbox. The transfer must retain track identity and include
+memory-cue times and labels plus hot-cue times, labels, and A–H slot
+assignments.
+
+The current CuePilot JSON and CSV files are not Rekordbox import formats. First
+identify a supported, version-specific exchange route and prove it on a
+duplicate Rekordbox library. Do not overwrite existing cues or modify a live
+library until track matching, cue preservation, and round-trip behavior have
+been verified.
+
+## 7. How to validate the idea
 
 | Assumption | Smallest useful way to test it | Signal |
 |------------|--------------------------------|--------|
@@ -64,8 +77,9 @@ musical-section recognition.
 | Section labels help a beginner learn | Try the same mixed-genre tracks and explain each label aloud | The labels match how the DJ describes and uses the track |
 | Automatic timing suggestions are useful | Compare candidate cues with the DJ's reviewed cue map on a genre-diverse sample | Phrase starts and major transitions usually need less correction than manual cueing |
 | Rekordbox integration can be safe | Round-trip a duplicate library on Rekordbox 7.3.0.0379 | Existing track metadata and cues remain unchanged except for explicitly approved additions |
+| Cue exchange saves manual work | Import a representative playlist, prepare it in CuePilot, then load the exported result into a duplicate Rekordbox library | Track identity, memory cues, hot-cue labels/slots/times, and unrelated metadata survive the round trip |
 
-## 7. Open questions
+## 8. Open questions
 
 - [ ] Which browser-supported local audio formats are sufficient in practice?
 - [ ] What Rekordbox-supported or otherwise safe import/export route preserves
@@ -74,7 +88,7 @@ musical-section recognition.
 - [ ] Can richer on-device vocal/structure analysis reliably distinguish a
   Verse, Hook, Build, and Drop without cloud processing?
 
-## Related documents
+## 9. Related documents
 
 - [Requirements](./requirements.md)
 - [Architecture](../foundation/architecture.md)
