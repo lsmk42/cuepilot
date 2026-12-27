@@ -26,7 +26,7 @@
 | PROD-07 | PROD | Keep all changes out of Rekordbox until integration is validated | The MVP does not modify a Rekordbox database or claim its JSON/CSV export can be imported into Rekordbox |
 | PROD-08 | PROD | Auto-cue the local track queue with the lightweight heuristic | One action analyzes each linked track and generates estimated memory cues on an 8-bar grid plus up to eight A–H hot-cue suggestions |
 | PROD-09 | PROD | Explain and preserve generated cues | Generated cues include their analysis method and reason; re-running replaces only prior generated cues and preserves manual cues |
-| PROD-10 | PROD | Apply reviewed cues to Rekordbox in a later integration | Only after genre-diverse accuracy tests and a non-destructive round-trip on a duplicate library pass |
+| PROD-10 | PROD | Exchange analyzed tracks and reviewed cues with Rekordbox through a supported import/export workflow | Import selected tracks or playlists into CuePilot and export a Rekordbox-compatible result containing track identity, memory-cue times/labels, and A–H hot-cue slots/times/labels; pass a non-destructive round-trip on a duplicate library before release |
 | PROD-11 | PROD | Offer optional local AI section analysis | On Apple Silicon, the app can use a local model to estimate tempo, beats, downbeats, labeled sections, and cue suggestions without sending audio off-device |
 
 ## 3. Non-functional

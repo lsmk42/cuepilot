@@ -116,6 +116,14 @@ Before implementing integration:
 The Rekordbox writer remains a separate phase. It must be validated on
 genre-diverse tracks and a duplicate library before application.
 
+The next-iteration goal is a user-driven exchange: bring selected Rekordbox
+tracks or playlists into CuePilot, review the generated cues, then export a
+Rekordbox-compatible result that retains track identity, memory-cue labels and
+times, and hot-cue A–H slots, labels, and times. The existing CuePilot JSON and
+CSV are not Rekordbox import formats. Do not implement direct database writes
+or claim compatibility until the exact exchange route is verified on a
+duplicate library.
+
 ## 6. Local operation
 
 - Start with `python3 scripts/serve.py`.
