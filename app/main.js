@@ -2,12 +2,15 @@ import { analyzeTrack } from "./analyzer.js";
 import { createAiCueDrafts } from "./ai-cues.js";
 import {
   HOT_CUE_SLOTS,
+  PROJECT_FORMAT,
+  PROJECT_VERSION,
   getNextHotCueSlot,
   mergeAutoCues,
   parseProject,
   serializeProject,
   validateCueDraft,
 } from "./cues.js";
+import { loadLocalSession, saveLocalSession } from "./local-session.js";
 
 const AUDIO_EXTENSIONS = new Set([
   "mp3", "wav", "m4a", "aac", "aif", "aiff", "flac", "ogg", "opus",
@@ -40,6 +43,10 @@ const state = {
   aiAvailable: false,
   statusTimer: null,
   toastTimer: null,
+  isRestoringSession: false,
+  localSessionReady: false,
+  sessionSaveQueue: Promise.resolve(),
+  pendingAudioOperations: [],
 };
 
 const elements = {
@@ -86,6 +93,7 @@ const elements = {
   openProjectButton: document.querySelector("#open-project-button"),
   exportProjectButton: document.querySelector("#export-project-button"),
   exportCsvButton: document.querySelector("#export-csv-button"),
+  genreProfile: document.querySelector("#genre-profile"),
 };
 
 function escapeHtml(value) {
@@ -253,9 +261,14 @@ function updateSummary() {
   elements.setLength.textContent = formatSetLength(totalDuration);
   elements.queueHeadingCount.textContent = String(state.tracks.length);
   elements.queueHint.textContent = state.tracks.length
-    ? `${state.tracks.length} track${state.tracks.length === 1 ? "" : "s"} in this session`
-    : "Downloaded audio files only";
+    ? `${state.tracks.length} track${state.tracks.length === 1 ? "" : "s"} · auto-saved locally`
+    : "Session auto-saves in this browser";
   elements.clearQueueButton.hidden = state.tracks.length === 0;
+  elements.addTracksButton.disabled = state.isRestoringSession;
+  elements.emptyAddButton.disabled = state.isRestoringSession;
+  elements.dropZone.disabled = state.isRestoringSession;
+  elements.audioInput.disabled = state.isRestoringSession;
+  elements.openProjectButton.disabled = state.isRestoringSession;
   elements.exportProjectButton.disabled = state.tracks.length === 0;
   elements.exportCsvButton.disabled = state.tracks.length === 0;
   elements.autoCueButton.disabled =
@@ -404,10 +417,117 @@ function renderCurrentTrack() {
   updateCueTimePreview();
 }
 
+function makeLocalSessionSnapshot() {
+  return {
+    version: 1,
+    selectedTrackId: state.selectedTrackId,
+    genreProfile: elements.genreProfile.value,
+    tracks: state.tracks.map((track) => ({
+      id: track.id,
+      fileName: track.fileName,
+      name: track.name,
+      sizeBytes: track.sizeBytes,
+      durationSec: Number.isFinite(track.durationSec) ? track.durationSec : null,
+      cues: track.cues.map((cue) => ({ ...cue })),
+      analysis: track.analysis ? { ...track.analysis } : null,
+      analysisError: track.analysisError ?? null,
+    })),
+  };
+}
+
+function queueLocalSessionSave() {
+  const snapshot = makeLocalSessionSnapshot();
+  const audioOperations = [...state.pendingAudioOperations];
+  const save = state.sessionSaveQueue.then(() =>
+    saveLocalSession(snapshot, audioOperations),
+  );
+  state.sessionSaveQueue = save.catch(() => {});
+  return save.then(() => {
+    state.pendingAudioOperations = state.pendingAudioOperations.filter(
+      (operation) => !audioOperations.includes(operation),
+    );
+    return true;
+  }).catch((error) => {
+    const message = error instanceof Error ? error.message : "Unknown local storage error.";
+    showStatus(`Could not save this session in the browser: ${message}`, "error");
+    return false;
+  });
+}
+
+function restoreLocalSession(savedSession, audioFiles) {
+  if (
+    savedSession?.version !== 1 ||
+    !Array.isArray(savedSession.tracks) ||
+    !audioFiles ||
+    typeof audioFiles.get !== "function"
+  ) {
+    throw new Error("The saved local session has an unsupported format.");
+  }
+
+  const ids = new Set();
+  for (const track of savedSession.tracks) {
+    if (typeof track.id !== "string" || !track.id || ids.has(track.id)) {
+      throw new Error("The saved local session contains an invalid track ID.");
+    }
+    ids.add(track.id);
+    if (
+      track.analysis !== null &&
+      (!track.analysis ||
+        !Number.isFinite(track.analysis.bpm) ||
+        !["heuristic", "local-ai"].includes(track.analysis.method) ||
+        typeof track.analysis.warning !== "string")
+    ) {
+      throw new Error(`Saved analysis data for ${track.fileName} is invalid.`);
+    }
+    if (track.analysisError !== null && typeof track.analysisError !== "string") {
+      throw new Error(`Saved error data for ${track.fileName} is invalid.`);
+    }
+  }
+
+  const projectTracks = parseProject(JSON.stringify({
+    format: PROJECT_FORMAT,
+    version: PROJECT_VERSION,
+    tracks: savedSession.tracks.map(({ id, analysis, analysisError, ...track }) => track),
+  }));
+  state.tracks = projectTracks.map((track, index) => {
+    const savedTrack = savedSession.tracks[index];
+    const file = audioFiles.get(savedTrack.id);
+    const matchingFile = file &&
+      typeof file.arrayBuffer === "function" &&
+      file.name === track.fileName &&
+      file.size === track.sizeBytes
+      ? file
+      : null;
+    return {
+      ...track,
+      id: savedTrack.id,
+      file: matchingFile,
+      url: matchingFile ? URL.createObjectURL(matchingFile) : null,
+      peaks: null,
+      analysis: savedTrack.analysis ? { ...savedTrack.analysis } : null,
+      analysisError: savedTrack.analysisError,
+    };
+  });
+
+  const hasSelectedTrack = state.tracks.some(
+    (track) => track.id === savedSession.selectedTrackId,
+  );
+  state.selectedTrackId = hasSelectedTrack
+    ? savedSession.selectedTrackId
+    : state.tracks[0]?.id ?? null;
+  const validProfile = Array.from(elements.genreProfile.options)
+    .some((option) => option.value === savedSession.genreProfile);
+  elements.genreProfile.value = validProfile ? savedSession.genreProfile : "mixed";
+}
+
 function render() {
   renderQueue();
   updateSummary();
   renderCurrentTrack();
+  if (state.localSessionReady) {
+    return queueLocalSessionSave();
+  }
+  return Promise.resolve(false);
 }
 
 function drawWaveform(track) {
@@ -503,6 +623,7 @@ function removeTrack(trackId) {
   }
   const [track] = state.tracks.splice(index, 1);
   releaseTrack(track);
+  state.pendingAudioOperations.push({ type: "delete", id: trackId });
   if (state.selectedTrackId === trackId) {
     state.selectedTrackId = state.tracks[Math.min(index, state.tracks.length - 1)]?.id ?? null;
   }
@@ -514,10 +635,11 @@ function getDisplayName(fileName) {
   return fileName.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim() || fileName;
 }
 
-function addFiles(fileList) {
+async function addFiles(fileList) {
   const files = Array.from(fileList);
   const unsupported = files.filter((file) => !isAudioFile(file));
   const audioFiles = files.filter(isAudioFile);
+  const audioOperations = [];
   let added = 0;
   let relinked = 0;
 
@@ -537,6 +659,7 @@ function addFiles(fileList) {
       savedTrack.url = URL.createObjectURL(file);
       savedTrack.peaks = null;
       savedTrack.durationSec = null;
+      audioOperations.push({ type: "put", id: savedTrack.id, file });
       if (state.selectedTrackId === savedTrack.id) {
         delete elements.audioPlayer.dataset.trackId;
       }
@@ -559,6 +682,7 @@ function addFiles(fileList) {
       peaks: null,
     };
     state.tracks.push(track);
+    audioOperations.push({ type: "put", id: track.id, file });
     added += 1;
     if (!state.selectedTrackId) {
       state.selectedTrackId = track.id;
@@ -566,12 +690,15 @@ function addFiles(fileList) {
     readDuration(track);
   }
 
-  render();
+  state.pendingAudioOperations.push(...audioOperations);
+  const saved = await render();
   if (added || relinked) {
     const parts = [];
     if (added) parts.push(`Added ${added} track${added === 1 ? "" : "s"}`);
     if (relinked) parts.push(`relinked ${relinked} saved track${relinked === 1 ? "" : "s"}`);
-    showStatus(`${parts.join("; ")}. Audio stays in this browser session.`, "success");
+    if (saved) {
+      showStatus(`${parts.join("; ")}. The session and audio are saved in this browser.`, "success");
+    }
   }
   if (unsupported.length) {
     showStatus(`Skipped ${unsupported.length} unsupported file${unsupported.length === 1 ? "" : "s"}. Choose local audio files.`, "error");
@@ -938,6 +1065,7 @@ async function openProject(file) {
     peaks: null,
   }));
   state.selectedTrackId = state.tracks[0]?.id ?? null;
+  state.pendingAudioOperations.push({ type: "clear" });
   render();
   showStatus("Project opened. Add the matching audio files to relink tracks and edit cues.", "success");
 }
@@ -1004,6 +1132,7 @@ function clearQueue() {
   state.tracks.forEach(releaseTrack);
   state.tracks = [];
   state.selectedTrackId = null;
+  state.pendingAudioOperations.push({ type: "clear" });
   render();
   showStatus("Session cleared.");
 }
@@ -1014,7 +1143,7 @@ function bindEvents() {
   elements.emptyAddButton.addEventListener("click", openAudioPicker);
   elements.dropZone.addEventListener("click", openAudioPicker);
   elements.audioInput.addEventListener("change", (event) => {
-    addFiles(event.currentTarget.files);
+    void addFiles(event.currentTarget.files);
     event.currentTarget.value = "";
   });
   elements.trackList.addEventListener("click", handleQueueAction);
@@ -1038,6 +1167,7 @@ function bindEvents() {
   elements.autoCueButton.addEventListener("click", autoCueQueue);
   elements.aiCueButton.addEventListener("click", autoCueQueueWithAi);
   elements.clearAiLogButton.addEventListener("click", clearAiLog);
+  elements.genreProfile.addEventListener("change", () => render());
   elements.cueKind.addEventListener("change", () => {
     const isHot = elements.cueKind.value === "hot";
     elements.hotSlotField.hidden = !isHot;
@@ -1058,6 +1188,9 @@ function bindEvents() {
       track.durationSec = elements.audioPlayer.duration;
       updateSummary();
       drawWaveform(track);
+      if (state.localSessionReady) {
+        void queueLocalSessionSave();
+      }
     }
   });
   elements.waveform.addEventListener("click", (event) => {
@@ -1084,7 +1217,11 @@ function bindEvents() {
       elements.dropZone.classList.remove("drag-over");
     });
   }
-  elements.dropZone.addEventListener("drop", (event) => addFiles(event.dataTransfer.files));
+  elements.dropZone.addEventListener("drop", (event) => {
+    if (!state.isRestoringSession) {
+      void addFiles(event.dataTransfer.files);
+    }
+  });
   window.addEventListener("dragover", (event) => {
     if (event.dataTransfer?.types.includes("Files")) {
       event.preventDefault();
@@ -1093,16 +1230,46 @@ function bindEvents() {
   window.addEventListener("drop", (event) => {
     if (event.dataTransfer?.types.includes("Files")) {
       event.preventDefault();
-      addFiles(event.dataTransfer.files);
+      if (!state.isRestoringSession) {
+        void addFiles(event.dataTransfer.files);
+      }
     }
   });
   window.addEventListener("resize", () => drawWaveform(getSelectedTrack()));
 }
 
-function main() {
+async function main() {
   bindEvents();
+  state.isRestoringSession = true;
   render();
-  checkLocalAiAvailability();
+  void checkLocalAiAvailability();
+
+  let restoredCount = 0;
+  let unlinkedCount = 0;
+  let restoreError = null;
+  try {
+    const saved = await loadLocalSession();
+    if (saved) {
+      restoreLocalSession(saved.session, saved.audioFiles);
+      restoredCount = state.tracks.length;
+      unlinkedCount = state.tracks.filter((track) => !track.file).length;
+    }
+  } catch (error) {
+    restoreError = error instanceof Error ? error.message : "Unknown local storage error.";
+  }
+
+  state.isRestoringSession = false;
+  state.localSessionReady = restoreError === null;
+  await render();
+  if (restoreError) {
+    showStatus(`Could not restore the local session: ${restoreError}`, "error");
+  } else if (restoredCount) {
+    showStatus(
+      `Restored ${restoredCount} track${restoredCount === 1 ? "" : "s"} from this browser.` +
+        (unlinkedCount ? ` ${unlinkedCount} need audio relinking.` : ""),
+      unlinkedCount ? "warning" : "success",
+    );
+  }
 }
 
 main();

@@ -23,7 +23,7 @@
 |--|--|
 | **Possible value** | Automatically draft an at-a-glance cue map for each local track, with editable labels, waveform review, and an easy-to-save local project. |
 | **Why this approach?** | Offer lightweight beat/phrase heuristics and optional on-device music-structure analysis, explain the method, and let the DJ review it. Add Rekordbox integration only after accuracy and write safety are demonstrated. |
-| **Not doing initially** | Accounts, hosted services, cloud audio analysis, a database, streaming-service tracks, or direct Rekordbox library writes. |
+| **Not doing initially** | Accounts, hosted services, cloud audio analysis, a server-side database, streaming-service tracks, or direct Rekordbox library writes. Session restore uses only this browser's on-device storage. |
 
 ### Cue conventions
 

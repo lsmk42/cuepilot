@@ -10,7 +10,7 @@
 |----|------|-------------|------------|
 | PLAT-01 | PLAT | Run as a local browser app served only from loopback | The app opens at `127.0.0.1`; the server binds to `127.0.0.1` and exposes no remote host |
 | PLAT-02 | PLAT | Use browser-selected local audio and process it on-device | Audio is never sent to an external server or third-party service |
-| PLAT-03 | PLAT | Use no application database or account system | Cue projects are saved only when the user explicitly exports a local JSON file |
+| PLAT-03 | PLAT | Use no server-side database or account system | The current session is stored only in this browser's on-device storage; no session data is sent to the server |
 | PLAT-04 | PLAT | Target macOS and Rekordbox 7.3.0.0379 initially | Compatibility is tested on that installed build before enabling any write integration |
 
 ## 2. Product behavior
@@ -21,7 +21,7 @@
 | PROD-02 | PROD | Review a track using playback and a waveform | Selecting a track loads its audio locally; the user can play, seek, and see the playhead |
 | PROD-03 | PROD | Add, rename, and remove memory cues | A cue stores a non-negative time and non-empty editable label and is visible at the right waveform position |
 | PROD-04 | PROD | Add, rename, and remove hot cues | Each track has at most one cue per A–H slot and at most eight hot cues |
-| PROD-05 | PROD | Save and restore a working cue project without a database | Export/import JSON preserves track names, durations, and cue labels/times; files with matching names and sizes can be relinked |
+| PROD-05 | PROD | Automatically restore the current session after reload and support portable project backups | Browser storage restores track audio, cue data, selected track, and profile; JSON export/import preserves cue metadata and matching files can be relinked |
 | PROD-06 | PROD | Export a readable cue reference sheet | CSV export includes each track and its cue type, slot (if any), label, and time |
 | PROD-07 | PROD | Keep all changes out of Rekordbox until integration is validated | The MVP does not modify a Rekordbox database or claim its JSON/CSV export can be imported into Rekordbox |
 | PROD-08 | PROD | Auto-cue the local track queue with the lightweight heuristic | One action analyzes each linked track and generates estimated memory cues on an 8-bar grid plus up to eight A–H hot-cue suggestions |
@@ -62,7 +62,7 @@
 
 | Idea or decision | Related requirements |
 |-----------------|----------------------|
-| Local-only, no database | PLAT-01–04, NFR-01, OPS-01, OPS-04 |
+| Local-only, no server database | PLAT-01–04, NFR-01, OPS-01, OPS-04 |
 | Faster batch prep with learning/review | PROD-01–06 |
 | Protect existing Rekordbox data | PROD-07–08, NFR-03, OPS-03 |
 
