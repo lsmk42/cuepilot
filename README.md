@@ -58,6 +58,8 @@ model progress percentage.
 3. Choose a cue-label profile and click **Auto-cue queue** for the lightweight
    heuristic, or **Auto-cue with local AI** when its local model is installed.
    Both add memory and hot-cue suggestions while preserving manually added cues.
+   When the queue finishes, a notification summarizes analyzed, failed, and
+   skipped tracks; the AI activity log keeps the per-track details.
 4. Listen, review the suggestions, and edit labels or add/remove cues. Automatic
    labels are estimates, not guarantees of musical meaning.
 5. Export a CuePilot project JSON as your local working file. You can reopen it

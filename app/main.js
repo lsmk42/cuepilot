@@ -39,6 +39,7 @@ const state = {
   analyzingMethod: null,
   aiAvailable: false,
   statusTimer: null,
+  toastTimer: null,
 };
 
 const elements = {
@@ -80,6 +81,7 @@ const elements = {
   aiLogEmpty: document.querySelector("#ai-log-empty"),
   clearAiLogButton: document.querySelector("#clear-ai-log-button"),
   analysisNote: document.querySelector("#analysis-note"),
+  toastRegion: document.querySelector("#toast-region"),
   statusMessage: document.querySelector("#status-message"),
   openProjectButton: document.querySelector("#open-project-button"),
   exportProjectButton: document.querySelector("#export-project-button"),
@@ -135,6 +137,45 @@ function showStatus(message, tone = "info") {
       elements.statusMessage.dataset.tone = "info";
     }, 6500);
   }
+}
+
+function showToast(title, message, tone) {
+  window.clearTimeout(state.toastTimer);
+  const toast = document.createElement("section");
+  toast.className = "toast";
+  toast.dataset.tone = tone;
+  toast.setAttribute("role", tone === "error" ? "alert" : "status");
+
+  const icon = document.createElement("span");
+  icon.className = "toast-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = tone === "success" ? "✓" : tone === "warning" ? "!" : "×";
+
+  const content = document.createElement("div");
+  content.className = "toast-content";
+  const heading = document.createElement("strong");
+  heading.className = "toast-title";
+  heading.textContent = title;
+  const detail = document.createElement("p");
+  detail.className = "toast-detail";
+  detail.textContent = message;
+  content.append(heading, detail);
+
+  const dismissButton = document.createElement("button");
+  dismissButton.className = "toast-dismiss";
+  dismissButton.type = "button";
+  dismissButton.setAttribute("aria-label", "Dismiss notification");
+  dismissButton.textContent = "×";
+  const dismiss = () => {
+    window.clearTimeout(state.toastTimer);
+    toast.remove();
+  };
+  dismissButton.addEventListener("click", dismiss, { once: true });
+
+  toast.append(icon, content, dismissButton);
+  elements.toastRegion.replaceChildren(toast);
+  const duration = tone === "error" ? 15_000 : tone === "warning" ? 12_000 : 7_000;
+  state.toastTimer = window.setTimeout(dismiss, duration);
 }
 
 function appendAiLog(message, tone = "info") {
@@ -745,19 +786,27 @@ async function runAutoCueQueue(method) {
   state.analyzingMethod = null;
   render();
   const unlinkedCount = state.tracks.length - localTracks.length;
-  const summary = [
-    `${method === "local-ai" ? "Local AI auto-cue" : "Auto-cue"} finished: analyzed ${analyzed} of ${localTracks.length} local tracks.`,
-    failures.length ? `${failures.length} track${failures.length === 1 ? "" : "s"} need manual review.` : "",
-    unlinkedCount ? `${unlinkedCount} track${unlinkedCount === 1 ? "" : "s"} skipped because audio is not linked.` : "",
-    "Existing manual cues were preserved; review all automatic suggestions.",
-  ].filter(Boolean).join(" ");
   if (method === "local-ai") {
     appendAiLog(
       `AI queue finished: analyzed ${analyzed} of ${localTracks.length} tracks${failures.length ? `; ${failures.length} failed` : ""}.`,
       failures.length ? "error" : "success",
     );
   }
-  showStatus(summary, failures.length ? "error" : "success");
+  const toastTone = failures.length ? "error" : unlinkedCount ? "warning" : "success";
+  const methodLabel = method === "local-ai" ? "Local AI" : "Auto-cue";
+  const toastTitle = failures.length
+    ? `${methodLabel} finished — review needed`
+    : unlinkedCount
+      ? `${methodLabel} finished — some tracks skipped`
+      : `${methodLabel} complete`;
+  const toastDetails = [
+    `Analyzed ${analyzed} of ${localTracks.length} linked tracks.`,
+    failures.length ? `${failures.length} need manual review.` : "",
+    unlinkedCount ? `${unlinkedCount} skipped because audio is not linked.` : "",
+    "Manual cues were preserved.",
+  ].filter(Boolean).join(" ");
+  showStatus("");
+  showToast(toastTitle, toastDetails, toastTone);
 }
 
 async function autoCueQueue() {
