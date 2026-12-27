@@ -81,6 +81,8 @@ model progress percentage.
 3. Choose a cue-label profile and click **Auto-cue queue** for the lightweight
    heuristic, or **Auto-cue with local AI** when its local model is installed.
    Both add memory and hot-cue suggestions while preserving manually added cues.
+   Local AI skips tracks that already have analysis and processes new or
+   previously failed tracks.
    When the queue finishes, a notification summarizes analyzed, failed, and
    skipped tracks; the AI activity log keeps the per-track details.
 4. Listen, review the suggestions, and edit labels or add/remove cues. Automatic

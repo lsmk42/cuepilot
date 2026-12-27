@@ -1,4 +1,5 @@
 import { analyzeTrack } from "./analyzer.js";
+import { getTracksToAnalyze } from "./analysis-queue.js";
 import { createAiCueDrafts } from "./ai-cues.js";
 import {
   HOT_CUE_SLOTS,
@@ -824,8 +825,16 @@ function yieldToBrowser() {
 }
 
 async function runAutoCueQueue(method) {
-  const localTracks = state.tracks.filter((track) => track.file);
-  if (!localTracks.length) {
+  const linkedTracks = state.tracks.filter((track) => track.file);
+  const tracksToAnalyze = getTracksToAnalyze(state.tracks, method);
+  const previouslyAnalyzedCount = linkedTracks.length - tracksToAnalyze.length;
+  if (!tracksToAnalyze.length) {
+    if (method === "local-ai" && previouslyAnalyzedCount) {
+      const message = `No new tracks to analyze. Skipped ${previouslyAnalyzedCount} already analyzed track${previouslyAnalyzedCount === 1 ? "" : "s"}.`;
+      appendAiLog(message, "success");
+      showStatus(message);
+      return;
+    }
     showStatus("Add or relink downloaded audio files before auto-cueing.", "error");
     return;
   }
@@ -842,20 +851,23 @@ async function runAutoCueQueue(method) {
   let analyzed = 0;
   const profile = elements.genreProfile.value;
   if (method === "local-ai") {
-    appendAiLog(`AI queue started for ${localTracks.length} track${localTracks.length === 1 ? "" : "s"}.`, "active");
+    appendAiLog(
+      `AI queue started for ${tracksToAnalyze.length} new track${tracksToAnalyze.length === 1 ? "" : "s"}; skipped ${previouslyAnalyzedCount} already analyzed.`,
+      "active",
+    );
   }
 
-  for (const [index, track] of localTracks.entries()) {
+  for (const [index, track] of tracksToAnalyze.entries()) {
     showStatus(
       method === "local-ai"
-        ? `Analyzing track ${index + 1} of ${localTracks.length} with local AI: ${track.name}…`
-        : `Analyzing track ${index + 1} of ${localTracks.length}: ${track.name}…`,
+        ? `Analyzing track ${index + 1} of ${tracksToAnalyze.length} with local AI: ${track.name}…`
+        : `Analyzing track ${index + 1} of ${tracksToAnalyze.length}: ${track.name}…`,
     );
     await yieldToBrowser();
     let heartbeatId = null;
     let requestStartedAt = 0;
     if (method === "local-ai") {
-      appendAiLog(`Submitting ${track.name} (${index + 1}/${localTracks.length}) to the on-device model.`, "active");
+      appendAiLog(`Submitting ${track.name} (${index + 1}/${tracksToAnalyze.length}) to the on-device model.`, "active");
       requestStartedAt = Date.now();
       heartbeatId = window.setInterval(() => {
         appendAiLog(
@@ -912,10 +924,10 @@ async function runAutoCueQueue(method) {
   state.isAnalyzing = false;
   state.analyzingMethod = null;
   render();
-  const unlinkedCount = state.tracks.length - localTracks.length;
+  const unlinkedCount = state.tracks.length - linkedTracks.length;
   if (method === "local-ai") {
     appendAiLog(
-      `AI queue finished: analyzed ${analyzed} of ${localTracks.length} tracks${failures.length ? `; ${failures.length} failed` : ""}.`,
+      `AI queue finished: analyzed ${analyzed} of ${tracksToAnalyze.length} new tracks; skipped ${previouslyAnalyzedCount} already analyzed${failures.length ? `; ${failures.length} failed` : ""}.`,
       failures.length ? "error" : "success",
     );
   }
@@ -927,7 +939,10 @@ async function runAutoCueQueue(method) {
       ? `${methodLabel} finished — some tracks skipped`
       : `${methodLabel} complete`;
   const toastDetails = [
-    `Analyzed ${analyzed} of ${localTracks.length} linked tracks.`,
+    `Analyzed ${analyzed} of ${tracksToAnalyze.length} selected linked tracks.`,
+    method === "local-ai" && previouslyAnalyzedCount
+      ? `Skipped ${previouslyAnalyzedCount} already analyzed track${previouslyAnalyzedCount === 1 ? "" : "s"}.`
+      : "",
     failures.length ? `${failures.length} need manual review.` : "",
     unlinkedCount ? `${unlinkedCount} skipped because audio is not linked.` : "",
     "Manual cues were preserved.",
