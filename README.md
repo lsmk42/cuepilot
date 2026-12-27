@@ -47,7 +47,9 @@ audio is sent only to CuePilot's loopback server, analyzed on this Mac, and
 removed from its temporary file after analysis. The model does not return
 calibrated confidence scores; review every cue by listening. Use regular
 **Auto-cue queue** if AI dependencies are not installed or a track format is
-unsupported.
+unsupported. The AI activity log shows per-track requests, results, and errors;
+it is kept in the page session, is not saved with projects, and reports no
+model progress percentage.
 
 ## Use
 

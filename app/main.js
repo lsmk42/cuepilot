@@ -27,6 +27,8 @@ const SECTION_COLORS = [
   ["break", "#78b7ed"],
   ["outro", "#a5af9c"],
 ];
+const AI_LOG_LIMIT = 100;
+const AI_LOG_HEARTBEAT_MS = 15_000;
 
 const state = {
   tracks: [],
@@ -74,6 +76,9 @@ const elements = {
   autoCueButton: document.querySelector("#auto-cue-button"),
   aiCueButton: document.querySelector("#ai-cue-button"),
   aiCueHelp: document.querySelector("#ai-cue-help"),
+  aiLogList: document.querySelector("#ai-log-list"),
+  aiLogEmpty: document.querySelector("#ai-log-empty"),
+  clearAiLogButton: document.querySelector("#clear-ai-log-button"),
   analysisNote: document.querySelector("#analysis-note"),
   statusMessage: document.querySelector("#status-message"),
   openProjectButton: document.querySelector("#open-project-button"),
@@ -130,6 +135,41 @@ function showStatus(message, tone = "info") {
       elements.statusMessage.dataset.tone = "info";
     }, 6500);
   }
+}
+
+function appendAiLog(message, tone = "info") {
+  const loggedAt = new Date();
+  const item = document.createElement("li");
+  item.className = "ai-log-entry";
+  item.dataset.tone = tone;
+
+  const time = document.createElement("time");
+  time.dateTime = loggedAt.toISOString();
+  time.textContent = loggedAt.toLocaleTimeString();
+
+  const detail = document.createElement("span");
+  detail.textContent = message;
+  item.append(time, detail);
+  elements.aiLogList.append(item);
+
+  while (elements.aiLogList.children.length > AI_LOG_LIMIT) {
+    elements.aiLogList.firstElementChild.remove();
+  }
+  elements.aiLogEmpty.hidden = true;
+  elements.clearAiLogButton.disabled = false;
+  elements.aiLogList.scrollTop = elements.aiLogList.scrollHeight;
+}
+
+function clearAiLog() {
+  elements.aiLogList.replaceChildren();
+  elements.aiLogEmpty.hidden = false;
+  elements.clearAiLogButton.disabled = true;
+}
+
+function formatElapsed(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
 function sectionColor(label) {
@@ -633,6 +673,9 @@ async function runAutoCueQueue(method) {
   const failures = [];
   let analyzed = 0;
   const profile = elements.genreProfile.value;
+  if (method === "local-ai") {
+    appendAiLog(`AI queue started for ${localTracks.length} track${localTracks.length === 1 ? "" : "s"}.`, "active");
+  }
 
   for (const [index, track] of localTracks.entries()) {
     showStatus(
@@ -641,6 +684,18 @@ async function runAutoCueQueue(method) {
         : `Analyzing track ${index + 1} of ${localTracks.length}: ${track.name}…`,
     );
     await yieldToBrowser();
+    let heartbeatId = null;
+    let requestStartedAt = 0;
+    if (method === "local-ai") {
+      appendAiLog(`Submitting ${track.name} (${index + 1}/${localTracks.length}) to the on-device model.`, "active");
+      requestStartedAt = Date.now();
+      heartbeatId = window.setInterval(() => {
+        appendAiLog(
+          `Still waiting for ${track.name} (${formatElapsed(Date.now() - requestStartedAt)} elapsed). No model progress percentage is available.`,
+          "active",
+        );
+      }, AI_LOG_HEARTBEAT_MS);
+    }
     try {
       const result = method === "local-ai"
         ? await analyzeFileWithAi(track)
@@ -663,10 +718,25 @@ async function runAutoCueQueue(method) {
       };
       track.analysisError = null;
       analyzed += 1;
+      if (method === "local-ai") {
+        const memoryCount = suggestedCues.filter((cue) => cue.kind === "memory").length;
+        const hotCount = suggestedCues.filter((cue) => cue.kind === "hot").length;
+        appendAiLog(
+          `Finished ${track.name}: ${Math.round(result.bpm)} BPM, ${result.segments.length} sections, ${memoryCount} memory and ${hotCount} hot cues drafted.`,
+          "success",
+        );
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown analysis error.";
       track.analysisError = message;
       failures.push(`${track.name}: ${message}`);
+      if (method === "local-ai") {
+        appendAiLog(`Failed ${track.name}: ${message}`, "error");
+      }
+    } finally {
+      if (heartbeatId !== null) {
+        window.clearInterval(heartbeatId);
+      }
     }
     render();
   }
@@ -681,6 +751,12 @@ async function runAutoCueQueue(method) {
     unlinkedCount ? `${unlinkedCount} track${unlinkedCount === 1 ? "" : "s"} skipped because audio is not linked.` : "",
     "Existing manual cues were preserved; review all automatic suggestions.",
   ].filter(Boolean).join(" ");
+  if (method === "local-ai") {
+    appendAiLog(
+      `AI queue finished: analyzed ${analyzed} of ${localTracks.length} tracks${failures.length ? `; ${failures.length} failed` : ""}.`,
+      failures.length ? "error" : "success",
+    );
+  }
   showStatus(summary, failures.length ? "error" : "success");
 }
 
@@ -912,6 +988,7 @@ function bindEvents() {
   elements.addCueButton.addEventListener("click", addCue);
   elements.autoCueButton.addEventListener("click", autoCueQueue);
   elements.aiCueButton.addEventListener("click", autoCueQueueWithAi);
+  elements.clearAiLogButton.addEventListener("click", clearAiLog);
   elements.cueKind.addEventListener("change", () => {
     const isHot = elements.cueKind.value === "hot";
     elements.hotSlotField.hidden = !isHot;

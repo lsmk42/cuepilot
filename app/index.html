@@ -79,6 +79,16 @@
             </button>
             <p class="auto-cue-help" id="ai-cue-help">Checking local AI support…</p>
 
+            <section class="ai-log-panel" aria-label="Local AI activity">
+              <div class="ai-log-heading">
+                <h3>AI activity log</h3>
+                <button class="text-button" id="clear-ai-log-button" type="button" disabled>Clear</button>
+              </div>
+              <p class="ai-log-empty" id="ai-log-empty">AI run events will appear here.</p>
+              <ol class="ai-log-list" id="ai-log-list" role="log" aria-live="polite" aria-relevant="additions" aria-label="AI run events"></ol>
+              <p class="ai-log-note">Session-only. The model does not report a progress percentage.</p>
+            </section>
+
             <div class="queue-toolbar">
               <span id="queue-hint">Downloaded audio files only</span>
               <button class="text-button" id="clear-queue-button" type="button" hidden>Clear list</button>
