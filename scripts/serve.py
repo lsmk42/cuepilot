@@ -189,6 +189,8 @@ def main() -> None:
     print("This server is bound to loopback only. Press Ctrl+C to stop.")
     try:
         server.serve_forever()
+    except KeyboardInterrupt:
+        pass
     finally:
         server.server_close()
 

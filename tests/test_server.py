@@ -4,7 +4,7 @@ import threading
 import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from scripts import serve
 
@@ -92,6 +92,18 @@ class LocalAiServerTests(unittest.TestCase):
         )
         self.assertEqual(status, 415)
         self.assertIn(b"supports these audio extensions", payload)
+
+    def test_ctrl_c_stops_server_without_traceback(self):
+        server = MagicMock()
+        server.serve_forever.side_effect = KeyboardInterrupt
+
+        with patch("scripts.serve.ThreadingHTTPServer", return_value=server), patch(
+            "sys.argv", ["serve.py"]
+        ):
+            with patch("builtins.print"):
+                serve.main()
+
+        server.server_close.assert_called_once_with()
 
 
 if __name__ == "__main__":
