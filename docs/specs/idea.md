@@ -54,7 +54,16 @@ The current version does not alter Rekordbox. Automatic labels are based on
 estimated beat phrases and energy transitions; this is not lyric, vocal, or
 definitive musical-section recognition.
 
-## 6. Next iteration: Rekordbox cue exchange
+## 6. Future direction: cross-platform local AI
+
+Explore supporting local AI analysis on Windows and Linux, in addition to the
+current Apple Silicon Mac setup. Find an inference runtime and compatible model
+that can analyze beats and song sections without sending audio off the user's
+machine. Establish supported operating-system versions and minimum hardware
+requirements before implementation; keep the existing lightweight browser
+analyzer available on machines that cannot run local AI.
+
+## 7. Next iteration: Rekordbox cue exchange
 
 Let the DJ move a prepared batch between CuePilot and Rekordbox: bring selected
 Rekordbox tracks or playlists into the preparation workflow, analyze and review
@@ -69,7 +78,7 @@ duplicate Rekordbox library. Do not overwrite existing cues or modify a live
 library until track matching, cue preservation, and round-trip behavior have
 been verified.
 
-## 7. How to validate the idea
+## 8. How to validate the idea
 
 | Assumption | Smallest useful way to test it | Signal |
 |------------|--------------------------------|--------|
@@ -79,7 +88,7 @@ been verified.
 | Rekordbox integration can be safe | Round-trip a duplicate library on Rekordbox 7.3.0.0379 | Existing track metadata and cues remain unchanged except for explicitly approved additions |
 | Cue exchange saves manual work | Import a representative playlist, prepare it in CuePilot, then load the exported result into a duplicate Rekordbox library | Track identity, memory cues, hot-cue labels/slots/times, and unrelated metadata survive the round trip |
 
-## 8. Open questions
+## 9. Open questions
 
 - [ ] Which browser-supported local audio formats are sufficient in practice?
 - [ ] What Rekordbox-supported or otherwise safe import/export route preserves
@@ -87,8 +96,10 @@ been verified.
 - [ ] Which labels and colors are most useful to this DJ in each genre?
 - [ ] Can richer on-device vocal/structure analysis reliably distinguish a
   Verse, Hook, Build, and Drop without cloud processing?
+- [ ] Which local inference runtimes and minimum hardware requirements could
+  make AI analysis practical on Windows and Linux?
 
-## 9. Related documents
+## 10. Related documents
 
 - [Requirements](./requirements.md)
 - [Architecture](../foundation/architecture.md)
